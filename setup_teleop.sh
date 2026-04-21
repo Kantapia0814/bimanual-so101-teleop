@@ -1,18 +1,18 @@
 #!/bin/bash
 # ============================================================
-# Bimanual SO101 텔레오퍼레이션 환경 설치 스크립트
-# 대상: Ubuntu 22.04/24.04 x86_64
-# 사용법: bash setup_teleop.sh
+# Bimanual SO101 Teleoperation Environment Setup Script
+# Target: Ubuntu 22.04/24.04 x86_64
+# Usage: bash setup_teleop.sh
 # ============================================================
 
 set -e
 
 echo "=========================================="
-echo " Bimanual SO101 텔레오퍼레이션 환경 설치"
+echo " Bimanual SO101 Teleoperation Setup"
 echo "=========================================="
 
-# ---------- 1. 시스템 패키지 ----------
-echo "[1/5] 시스템 패키지 설치..."
+# ---------- 1. System packages ----------
+echo "[1/5] Installing system packages..."
 sudo apt update
 sudo apt install -y \
     git curl wget build-essential \
@@ -20,68 +20,79 @@ sudo apt install -y \
     libgl1-mesa-glx libglib2.0-0 \
     python3-dev
 
-# USB 시리얼 권한 (재로그인 필요)
+# USB serial permission (re-login required to take effect)
 sudo usermod -aG dialout $USER
-echo "  → dialout 그룹 추가 완료 (재로그인 후 적용)"
+echo "  -> Added to dialout group (re-login to apply)"
 
-# ---------- 2. Miniforge (conda) 설치 ----------
-if ! command -v conda &> /dev/null; then
-    echo "[2/5] Miniforge 설치..."
+# ---------- 2. Miniforge (conda) ----------
+CONDA_BASE=""
+if [ -f "$HOME/miniforge3/bin/conda" ]; then
+    CONDA_BASE="$HOME/miniforge3"
+elif [ -f "$HOME/anaconda3/bin/conda" ]; then
+    CONDA_BASE="$HOME/anaconda3"
+elif [ -f "$HOME/miniconda3/bin/conda" ]; then
+    CONDA_BASE="$HOME/miniconda3"
+elif command -v conda &> /dev/null; then
+    CONDA_BASE="$(conda info --base 2>/dev/null)"
+fi
+
+if [ -n "$CONDA_BASE" ]; then
+    echo "[2/5] conda already installed at $CONDA_BASE, skipping"
+    eval "$($CONDA_BASE/bin/conda shell.bash hook)"
+else
+    echo "[2/5] Installing Miniforge..."
     curl -L -O "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
     bash Miniforge3-$(uname)-$(uname -m).sh -b -p $HOME/miniforge3
     eval "$($HOME/miniforge3/bin/conda shell.bash hook)"
     conda init bash
     rm -f Miniforge3-*.sh
-else
-    echo "[2/5] conda 이미 설치됨, 건너뜀"
-    eval "$(conda shell.bash hook)"
 fi
 
-# ---------- 3. conda 환경 생성 ----------
-echo "[3/5] lerobot conda 환경 생성 (Python 3.12)..."
+# ---------- 3. conda environment ----------
+echo "[3/5] Creating lerobot conda environment (Python 3.12)..."
 if conda env list | grep -q "^lerobot "; then
-    echo "  → lerobot 환경 이미 존재, 건너뜀"
+    echo "  -> lerobot environment already exists, skipping"
 else
     conda create -y -n lerobot python=3.12
 fi
 conda activate lerobot
 
-# ---------- 4. LeRobot 설치 ----------
-echo "[4/5] LeRobot 설치..."
+# ---------- 4. LeRobot installation ----------
+echo "[4/5] Installing LeRobot..."
 LEROBOT_DIR="$HOME/lerobot"
 if [ ! -d "$LEROBOT_DIR" ]; then
     git clone https://github.com/huggingface/lerobot.git "$LEROBOT_DIR"
 fi
 cd "$LEROBOT_DIR"
 git fetch origin
-git checkout f90db58c  # 검증된 커밋
+git checkout f90db58c  # verified commit
 
 pip install -e ".[feetech]"
 pip install feetech-servo-sdk==1.0.0
 pip install opencv-python==4.13.0.92
 
-# ---------- 5. 캘리브레이션 파일 복사 ----------
-echo "[5/5] 캘리브레이션 파일 설정..."
+# ---------- 5. Calibration file directories ----------
+echo "[5/5] Setting up calibration directories..."
 CALIB_DIR="$HOME/.cache/huggingface/lerobot/calibration"
 mkdir -p "$CALIB_DIR/robots/so_follower"
 mkdir -p "$CALIB_DIR/teleoperators/so_leader"
 
-echo "  → 캘리브레이션 파일을 아래 경로에 복사하세요:"
+echo "  -> Copy your calibration files to the following paths:"
 echo "     $CALIB_DIR/robots/so_follower/bimanual_follower_left.json"
 echo "     $CALIB_DIR/robots/so_follower/bimanual_follower_right.json"
 echo "     $CALIB_DIR/teleoperators/so_leader/bimanual_leader_left.json"
 echo "     $CALIB_DIR/teleoperators/so_leader/bimanual_leader_right.json"
 
-# ---------- 완료 ----------
+# ---------- Done ----------
 echo ""
 echo "=========================================="
-echo " 설치 완료!"
+echo " Installation complete!"
 echo "=========================================="
 echo ""
-echo "사용법:"
-echo "  1. 터미널을 새로 열거나: source ~/.bashrc"
+echo "Usage:"
+echo "  1. Open a new terminal or run: source ~/.bashrc"
 echo "  2. conda activate lerobot"
-echo "  3. 아래 명령어로 텔레오퍼레이션 실행:"
+echo "  3. Run teleoperation with the command below:"
 echo ""
 cat << 'TELEOP_CMD'
 lerobot-teleoperate \
@@ -95,6 +106,7 @@ lerobot-teleoperate \
     --teleop.id=bimanual_leader
 TELEOP_CMD
 echo ""
-echo "※ 포트 번호(/dev/ttyACMx)는 USB 연결 순서에 따라 다를 수 있습니다."
-echo "   ls /dev/ttyACM* 으로 확인 후 맞게 수정하세요."
-echo "※ 캘리브레이션 파일 4개를 원본 PC에서 복사해야 합니다."
+echo "Note: Port numbers (/dev/ttyACMx) may vary depending on USB connection order."
+echo "      Run 'ls /dev/ttyACM*' to verify and update accordingly."
+echo "Note: Copy the 4 calibration JSON files from the original PC."
+echo "      If this is a fresh setup, calibration will run automatically on first launch."

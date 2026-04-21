@@ -1,210 +1,161 @@
-# Bimanual SO101 텔레오퍼레이션 설치 및 실행 가이드
+# Bimanual SO101 Teleoperation Setup Guide
 
-이 가이드는 새 Ubuntu PC에서 양팔(bimanual) SO101 로봇의 텔레오퍼레이션 환경을 처음부터 구축하는 전체 과정을 다룹니다.
-
----
-
-## 목차
-
-1. [하드웨어 준비](#1-하드웨어-준비)
-2. [소프트웨어 설치](#2-소프트웨어-설치)
-3. [USB 포트 확인](#3-usb-포트-확인)
-4. [모터 ID 설정 (새 모터인 경우만)](#4-모터-id-설정-새-모터인-경우만)
-5. [캘리브레이션](#5-캘리브레이션)
-6. [텔레오퍼레이션 실행](#6-텔레오퍼레이션-실행)
-7. [카메라 포함 텔레오퍼레이션](#7-카메라-포함-텔레오퍼레이션)
-8. [데이터 녹화](#8-데이터-녹화)
-9. [트러블슈팅](#9-트러블슈팅)
+This guide covers the complete process of building a bimanual SO101 robot teleoperation environment from scratch on a new Ubuntu PC.
 
 ---
 
-## 1. 하드웨어 준비
+## Table of Contents
 
-### 필요 장비
-
-| 장비 | 수량 | 비고 |
-|------|------|------|
-| SO101 팔로워 암 | 2개 | 왼팔, 오른팔 (STS3215 모터 x6 각) |
-| SO101 리더 암 | 2개 | 왼팔, 오른팔 (STS3215 모터 x6 각) |
-| USB 케이블 | 4개 | 각 암당 1개 (USB-A to micro-USB 또는 USB-C) |
-| 전원 어댑터 | 필요 시 | 리더/팔로워 보드 전원 공급 |
-| 카메라 (선택) | 3개 | Orbbec Femto Bolt 1개 + USB 웹캠 2개 |
-
-### 연결
-
-1. **팔로워 암 2개**를 PC의 USB 포트에 연결
-2. **리더 암 2개**를 PC의 USB 포트에 연결
-3. **전원 어댑터**를 각 보드에 연결 (LED 점등 확인!)
-4. 카메라가 있으면 USB로 연결
-
-> ⚠️ 전원이 연결되지 않으면 모터가 응답하지 않아 연결 에러가 발생합니다.
+1. [Hardware Preparation](#1-hardware-preparation)
+2. [Software Installation](#2-software-installation)
+3. [USB Port Identification](#3-usb-port-identification)
+4. [Motor ID Configuration (New Motors Only)](#4-motor-id-configuration-new-motors-only)
+5. [Calibration](#5-calibration)
+6. [Running Teleoperation](#6-running-teleoperation)
+7. [Teleoperation with Cameras](#7-teleoperation-with-cameras)
+8. [Data Recording](#8-data-recording)
+9. [Troubleshooting](#9-troubleshooting)
 
 ---
 
-## 2. 소프트웨어 설치
+## 1. Hardware Preparation
 
-### 자동 설치 (권장)
+### Required Equipment
+
+| Equipment | Qty | Notes |
+|-----------|-----|-------|
+| SO101 Follower Arm | 2 | Left and right (STS3215 motor x6 each) |
+| SO101 Leader Arm | 2 | Left and right (STS3215 motor x6 each) |
+| USB Cable | 4 | One per arm (USB-A to micro-USB or USB-C) |
+| Power Adapter | As needed | Power supply for leader/follower boards |
+| Camera (optional) | 3 | 1x Orbbec Femto Bolt + 2x USB webcam |
+
+### Connections
+
+1. Connect **2 follower arms** to the PC's USB ports
+2. Connect **2 leader arms** to the PC's USB ports
+3. Connect the **power adapter** to each board (confirm LED is lit!)
+4. Connect cameras via USB if available
+
+> ⚠️ Without power connected, motors will not respond and connection errors will occur.
+
+---
+
+## 2. Software Installation
+
+### Automatic Installation (Recommended)
 
 ```bash
-# 설치 스크립트 다운로드 후 실행
 bash setup_teleop.sh
 ```
 
-### 수동 설치
+> ⚠️ If `setup_teleop.sh` fails due to a conda detection issue, refer to [MANUAL_INSTALL.md](MANUAL_INSTALL.md) for manual installation steps.
 
-#### 2-1. 시스템 패키지
+### Manual Installation
 
-```bash
-sudo apt update
-sudo apt install -y git curl wget build-essential v4l-utils libgl1-mesa-glx libglib2.0-0 python3-dev
-```
-
-#### 2-2. USB 시리얼 권한
-
-```bash
-sudo usermod -aG dialout $USER
-# 적용하려면 로그아웃 후 다시 로그인
-```
-
-#### 2-3. Miniforge (conda) 설치
-
-```bash
-curl -L -O "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
-bash Miniforge3-$(uname)-$(uname -m).sh -b -p $HOME/miniforge3
-eval "$($HOME/miniforge3/bin/conda shell.bash hook)"
-conda init bash
-source ~/.bashrc
-```
-
-#### 2-4. conda 환경 생성
-
-```bash
-conda create -y -n lerobot python=3.12
-conda activate lerobot
-```
-
-#### 2-5. LeRobot 설치
-
-```bash
-cd ~
-git clone https://github.com/huggingface/lerobot.git
-cd lerobot
-git checkout f90db58c  # 검증된 커밋
-pip install -e ".[feetech]"
-pip install feetech-servo-sdk==1.0.0
-pip install opencv-python==4.13.0.92
-```
-
-#### 2-6. 설치 확인
-
-```bash
-conda activate lerobot
-lerobot-teleoperate --help
-# 에러 없이 help 출력되면 설치 성공
-```
+See [MANUAL_INSTALL.md](MANUAL_INSTALL.md) for step-by-step manual installation instructions.
 
 ---
 
-## 3. USB 포트 확인
+## 3. USB Port Identification
 
-PC에 암을 연결할 때마다 `/dev/ttyACM*` 번호가 달라질 수 있습니다. **반드시 매번 확인**하세요.
+The `/dev/ttyACM*` port numbers may change every time you connect the arms. **Always verify before running.**
 
-### 방법 1: 하나씩 뽑아서 확인 (가장 확실)
+### Method 1: Unplug One at a Time (Most Reliable)
 
 ```bash
-# 1. 모두 연결한 상태에서 확인
+# 1. Check with all arms connected
 ls /dev/ttyACM*
-# 예: /dev/ttyACM0  /dev/ttyACM1  /dev/ttyACM2  /dev/ttyACM3
+# e.g.: /dev/ttyACM0  /dev/ttyACM1  /dev/ttyACM2  /dev/ttyACM3
 
-# 2. 왼팔 팔로워 USB만 뽑고 확인
+# 2. Unplug only the left follower USB and check again
 ls /dev/ttyACM*
-# 사라진 번호 = 왼팔 팔로워
+# The missing number = left follower
 
-# 3. 다시 꽂고, 다음 암을 뽑아서 반복
+# 3. Reconnect and repeat for each arm
 ```
 
-### 방법 2: dmesg 확인
+### Method 2: dmesg
 
 ```bash
 sudo dmesg | grep ttyACM | tail -20
 ```
 
-### 방법 3: v4l2 (카메라 확인용)
+### Method 3: v4l2 (for camera verification)
 
 ```bash
 v4l2-ctl --list-devices
 ```
 
-### 포트 매핑 기록
+### Port Mapping Record
 
-확인한 결과를 아래 형식으로 기록해 두세요:
+Record your findings in this format:
 
 ```
-/dev/ttyACM? - 왼팔 팔로워
-/dev/ttyACM? - 오른팔 팔로워
-/dev/ttyACM? - 왼팔 리더
-/dev/ttyACM? - 오른팔 리더
+/dev/ttyACM? - Left follower
+/dev/ttyACM? - Right follower
+/dev/ttyACM? - Left leader
+/dev/ttyACM? - Right leader
 ```
 
 ---
 
-## 4. 모터 ID 설정 (새 모터인 경우만)
+## 4. Motor ID Configuration (New Motors Only)
 
-> 이미 모터 ID가 설정된 암이면 이 단계를 건너뛰세요.
+> Skip this step if motor IDs are already configured.
 
-SO101 한 팔에는 모터 6개가 있고, 각각 ID 1~6이어야 합니다.
-새 모터는 공장 출하 시 모두 ID=1이므로, **모터를 하나씩 연결**하면서 ID를 설정해야 합니다.
+Each SO101 arm has 6 motors that must be assigned IDs 1–6.
+New motors ship with all IDs set to 1, so you must connect them **one at a time** and assign IDs sequentially.
 
 ```bash
 conda activate lerobot
 
-# 팔로워 암 모터 설정
+# Follower arm motor setup
 lerobot-setup-motors \
     --robot.type=so101_follower \
     --robot.port=/dev/ttyACM0
 
-# 리더 암 모터 설정
+# Leader arm motor setup
 lerobot-setup-motors \
     --teleop.type=so101_leader \
     --teleop.port=/dev/ttyACM2
 ```
 
-화면 안내에 따라 모터를 하나씩 연결하고 ID를 1~6 순서대로 할당합니다.
+Follow the on-screen instructions to connect motors one by one and assign IDs 1 through 6.
 
 ---
 
-## 5. 캘리브레이션
+## 5. Calibration
 
-캘리브레이션은 모터의 원점(home position)과 작동 범위를 설정합니다.
-**로봇마다 고유한 값**이므로 반드시 수행하거나 기존 파일을 복사해야 합니다.
+Calibration sets the home position and range of motion for each motor.
+Values are **unique per robot** — you must either perform calibration or copy existing calibration files.
 
-### 방법 A: 기존 캘리브레이션 파일 복사 (같은 로봇인 경우)
+### Option A: Copy Existing Calibration Files (Same Robot)
 
-원본 PC에서 아래 4개 파일을 복사합니다:
+Copy the following 4 files from the original PC:
 
 ```bash
-# 원본 PC에서 실행 (새 PC의 IP를 넣으세요)
-scp ~/.cache/huggingface/lerobot/calibration/robots/so_follower/bimanual_follower_left.json  새PC_USER@새PC_IP:~/.cache/huggingface/lerobot/calibration/robots/so_follower/
-scp ~/.cache/huggingface/lerobot/calibration/robots/so_follower/bimanual_follower_right.json 새PC_USER@새PC_IP:~/.cache/huggingface/lerobot/calibration/robots/so_follower/
-scp ~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/bimanual_leader_left.json  새PC_USER@새PC_IP:~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/
-scp ~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/bimanual_leader_right.json 새PC_USER@새PC_IP:~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/
+# Run on the original PC (replace with new PC's user and IP)
+scp ~/.cache/huggingface/lerobot/calibration/robots/so_follower/bimanual_follower_left.json  NEW_USER@NEW_PC_IP:~/.cache/huggingface/lerobot/calibration/robots/so_follower/
+scp ~/.cache/huggingface/lerobot/calibration/robots/so_follower/bimanual_follower_right.json NEW_USER@NEW_PC_IP:~/.cache/huggingface/lerobot/calibration/robots/so_follower/
+scp ~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/bimanual_leader_left.json  NEW_USER@NEW_PC_IP:~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/
+scp ~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/bimanual_leader_right.json NEW_USER@NEW_PC_IP:~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/
 ```
 
-새 PC에서 디렉토리를 미리 만들어야 합니다:
+Create the directories on the new PC beforehand:
 
 ```bash
 mkdir -p ~/.cache/huggingface/lerobot/calibration/robots/so_follower
 mkdir -p ~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader
 ```
 
-### 방법 B: 새로 캘리브레이션 수행
+### Option B: Perform New Calibration
 
-캘리브레이션 파일이 없으면 첫 실행 시 자동으로 캘리브레이션 모드에 진입합니다.
+If no calibration files are found, the program will automatically enter calibration mode on first run.
 
 ```bash
 conda activate lerobot
 
-# 텔레오퍼레이션을 실행하면 캘리브레이션이 없는 팔에 대해 자동 안내
 lerobot-teleoperate \
     --robot.type=bi_so_follower \
     --robot.left_arm_config.port=/dev/ttyACM0 \
@@ -216,15 +167,15 @@ lerobot-teleoperate \
     --teleop.id=bimanual_leader
 ```
 
-캘리브레이션 절차:
+Calibration procedure:
 
-1. 프로그램이 "Press ENTER to calibrate..." 메시지를 표시
-2. `c`를 입력하고 Enter
-3. **팔로워 암**: 화면 안내에 따라 각 관절을 지정된 위치로 이동
-4. **리더 암**: 동일하게 수행
-5. 완료되면 자동으로 JSON 파일이 저장됨
+1. The program displays "Press ENTER to calibrate..."
+2. Type `c` and press Enter
+3. **Follower arms**: Move each joint to the specified position as instructed on screen
+4. **Leader arms**: Repeat the same process
+5. JSON calibration files are saved automatically upon completion
 
-### 캘리브레이션 파일 위치
+### Calibration File Locations
 
 ```
 ~/.cache/huggingface/lerobot/calibration/
@@ -238,7 +189,7 @@ lerobot-teleoperate \
 
 ---
 
-## 6. 텔레오퍼레이션 실행
+## 6. Running Teleoperation
 
 ```bash
 conda activate lerobot
@@ -255,46 +206,46 @@ lerobot-teleoperate \
     --teleop.id=bimanual_leader
 ```
 
-> ⚠️ 포트 번호는 3번에서 확인한 값으로 바꾸세요.
+> ⚠️ Replace port numbers with the values identified in step 3.
 
-성공하면 리더 암을 움직일 때 팔로워 암이 따라 움직입니다.
-종료: `Ctrl+C`
+When successful, the follower arms will mirror the leader arm movements.
+To stop: `Ctrl+C`
 
 ---
 
-## 7. 카메라 포함 텔레오퍼레이션
+## 7. Teleoperation with Cameras
 
-카메라 3대를 포함하여 실행하려면:
+To run with all 3 cameras:
 
-### 카메라 장치 확인
+### Identify Camera Devices
 
 ```bash
 v4l2-ctl --list-devices
 ls /dev/video*
 ```
 
-> USB 카메라는 보통 `/dev/video` 번호 2개를 생성합니다 (첫 번째가 영상, 두 번째가 메타데이터).
-> 실제 영상이 나오는 번호를 확인하세요: `ffplay /dev/video0`
+> A single USB camera typically creates 2 `/dev/video` entries (first is video, second is metadata).
+> Verify which number outputs actual video: `ffplay -f v4l2 -input_format mjpeg /dev/video0`
 
-### 카메라 매핑 (예시)
+### Camera Mapping (Example)
 
-| 카메라 이름 | 용도 | 장치 (예시) | 해상도 |
-|------------|------|------------|--------|
-| left_left_cam | 왼팔 측면 카메라 | /dev/video4 | 640x480 |
-| left_top_cam | 상단 전체 뷰 (Orbbec) | /dev/video0 | 1280x720 |
-| right_right_cam | 오른팔 측면 카메라 | /dev/video6 | 640x480 |
+| Camera Name | Purpose | Device (example) | Resolution |
+|-------------|---------|-----------------|------------|
+| left_cam | Left arm side view | /dev/video8 | 640x480 |
+| top_cam | Top overview (Orbbec) | /dev/video4 | 1280x720 |
+| right_cam | Right arm side view | /dev/video10 | 640x480 |
 
-### 실행 명령어
+### Run Command
 
 ```bash
 lerobot-teleoperate \
     --robot.type=bi_so_follower \
     --robot.left_arm_config.port=/dev/ttyACM0 \
     --robot.left_arm_config.use_degrees=true \
-    --robot.left_arm_config.cameras='{"left_cam": {"type": "opencv", "index_or_path": 4, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}, "top_cam": {"type": "opencv", "index_or_path": 0, "fps": 30, "width": 1280, "height": 720, "warmup_s": 5}}' \
+    --robot.left_arm_config.cameras='{"left_cam": {"type": "opencv", "index_or_path": 8, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}, "top_cam": {"type": "opencv", "index_or_path": 4, "fps": 30, "width": 1280, "height": 720, "warmup_s": 5}}' \
     --robot.right_arm_config.port=/dev/ttyACM1 \
     --robot.right_arm_config.use_degrees=true \
-    --robot.right_arm_config.cameras='{"right_cam": {"type": "opencv", "index_or_path": 6, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}}' \
+    --robot.right_arm_config.cameras='{"right_cam": {"type": "opencv", "index_or_path": 10, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}}' \
     --robot.id=bimanual_follower \
     --teleop.type=bi_so_leader \
     --teleop.left_arm_config.port=/dev/ttyACM2 \
@@ -303,43 +254,43 @@ lerobot-teleoperate \
     --display_data=true
 ```
 
-> **카메라 이름 규칙**: 왼팔 config에 `left_cam`, `top_cam`을 등록하면 lerobot이 자동으로 `left_left_cam`, `left_top_cam`으로 prefix를 붙입니다. 오른팔의 `right_cam`은 `right_right_cam`이 됩니다.
+> **Camera naming convention**: Cameras registered under the left arm config (e.g. `left_cam`, `top_cam`) are automatically prefixed by lerobot as `left_left_cam`, `left_top_cam`. The right arm's `right_cam` becomes `right_right_cam`.
 
-> **프레임 드롭 방지**: USB 2.0 카메라는 `"fourcc": "MJPG"`를 꼭 추가하세요. 기본 코덱(YUYV)은 비압축이라 USB 대역폭을 많이 차지해서 프레임이 떨어집니다. 또한 두 USB 카메라를 물리적으로 다른 USB 포트 그룹에 꽂으면 대역폭 경쟁을 줄일 수 있습니다.
+> **Preventing frame drops**: Always add `"fourcc": "MJPG"` for USB 2.0 cameras. The default YUYV codec is uncompressed and consumes significant USB bandwidth. Plugging the two USB cameras into physically separate USB port groups also reduces bandwidth contention.
 
-> **`--display_data=true`**: 텔레오퍼레이션 중 카메라 영상을 화면에 표시합니다.
+> **`--display_data=true`**: Displays live camera feeds on screen during teleoperation.
 
 ---
 
-## 8. 데이터 녹화
+## 8. Data Recording
 
-텔레오퍼레이션하면서 데이터를 녹화하려면 `lerobot-record`를 사용합니다:
+Use `lerobot-record` to record data while teleoperating:
 
 ```bash
 lerobot-record \
     --robot.type=bi_so_follower \
     --robot.left_arm_config.port=/dev/ttyACM0 \
     --robot.left_arm_config.use_degrees=true \
-    --robot.left_arm_config.cameras='{"left_cam": {"type": "opencv", "index_or_path": 4, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}, "top_cam": {"type": "opencv", "index_or_path": 0, "fps": 30, "width": 1280, "height": 720, "warmup_s": 5}}' \
+    --robot.left_arm_config.cameras='{"left_cam": {"type": "opencv", "index_or_path": 8, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}, "top_cam": {"type": "opencv", "index_or_path": 4, "fps": 30, "width": 1280, "height": 720, "warmup_s": 5}}' \
     --robot.right_arm_config.port=/dev/ttyACM1 \
     --robot.right_arm_config.use_degrees=true \
-    --robot.right_arm_config.cameras='{"right_cam": {"type": "opencv", "index_or_path": 6, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}}' \
+    --robot.right_arm_config.cameras='{"right_cam": {"type": "opencv", "index_or_path": 10, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}}' \
     --robot.id=bimanual_follower \
     --teleop.type=bi_so_leader \
     --teleop.left_arm_config.port=/dev/ttyACM2 \
     --teleop.right_arm_config.port=/dev/ttyACM3 \
     --teleop.id=bimanual_leader \
-    --dataset.repo_id=mycroft2/bimanual_energy_bar \
-    --dataset.single_task="pick up energy bars with both hands and place them in the center box"
+    --dataset.repo_id=YOUR_HF_USERNAME/YOUR_DATASET_NAME \
+    --dataset.single_task="describe your task in English"
 ```
 
-- 녹화 시작/종료는 화면 안내에 따라 키 입력
-- 에피소드 단위로 저장됨
-- 최소 100개 에피소드 권장
+- Follow on-screen prompts to start and stop recording
+- Data is saved in episode units
+- A minimum of 100 episodes is recommended
 
 ---
 
-## 9. 트러블슈팅
+## 9. Troubleshooting
 
 ### "ModuleNotFoundError: No module named 'scservo_sdk'"
 
@@ -351,50 +302,67 @@ pip install feetech-servo-sdk
 ### "Permission denied: /dev/ttyACM*"
 
 ```bash
+# Apply immediately (resets on reboot)
+sudo chmod a+rw /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3
+
+# Apply permanently (requires re-login)
 sudo usermod -aG dialout $USER
-# 로그아웃 후 다시 로그인
 ```
 
 ### "FeetechMotorsBus motor check failed - Missing motor IDs"
 
-- **전원 확인**: 보드에 전원 LED가 켜져 있는지 확인
-- **USB 케이블 확인**: 다른 케이블로 교체 시도
-- **포트 번호 확인**: `ls /dev/ttyACM*`로 재확인
+- **Check power**: Confirm the LED on the board is lit
+- **Check USB cable**: Try a different cable
+- **Check port numbers**: Re-run `ls /dev/ttyACM*`
 
-### 카메라 영상이 안 나옴
+### Camera feed not showing
 
 ```bash
 v4l2-ctl --list-devices
 ```
 
-- 하나의 물리 카메라가 `/dev/video` 2개를 생성할 수 있음 (첫 번째만 영상)
-- Orbbec 같은 3D 카메라는 `/dev/video` 4개를 생성 (video0만 RGB)
-- `ffplay /dev/videoX`로 실제 영상 확인
+- A single physical camera may create 2 `/dev/video` entries (only the first outputs video)
+- 3D cameras like Orbbec create 4 `/dev/video` entries (only video0 is RGB)
+- Use `ffplay -f v4l2 -input_format mjpeg /dev/videoX` to verify actual video output
+
+### Camera feed choppy (frame drops)
+
+- If using a USB hub, connect cameras directly to PC ports
+- Add `"fourcc": "MJPG"` to the camera config
+- Connect the two USB cameras to physically separate USB port groups
 
 ### "lerobot-teleoperate: command not found"
 
 ```bash
 conda activate lerobot
-# 아직 안 되면:
+# If still not found:
 cd ~/lerobot && pip install -e ".[feetech]"
 ```
 
-### 캘리브레이션 불일치 경고
+### Calibration mismatch warning
 
-"Mismatch between calibration values..." 메시지가 나오면:
-- Enter: 기존 캘리브레이션 파일 사용 (같은 로봇이면 이걸로 충분)
-- `c` + Enter: 캘리브레이션 다시 수행
+If you see "Mismatch between calibration values...":
+- Press Enter: use existing calibration file (sufficient if it's the same robot)
+- Type `c` + Enter: redo calibration
+
+### setup_teleop.sh fails with miniforge3 error
+
+```
+ERROR: File or directory already exists: '/home/humanoid/miniforge3'
+```
+
+The script failed to detect an existing conda installation. Refer to [MANUAL_INSTALL.md](MANUAL_INSTALL.md) to complete the remaining steps manually.
 
 ---
 
-## 참고: 현재 검증된 환경
+## Reference: Verified Environment
 
-| 항목 | 버전 |
-|------|------|
+| Item | Version |
+|------|---------|
 | OS | Ubuntu 22.04 / 24.04 |
 | Python | 3.12.13 |
 | LeRobot | 0.5.1 (commit: f90db58c) |
 | PyTorch | 2.10.0 |
 | feetech-servo-sdk | 1.0.0 |
 | opencv-python | 4.13.0.92 |
-| 모터 모델 | STS3215 (model number: 777) |
+| Motor model | STS3215 (model number: 777) |
