@@ -46,14 +46,62 @@
 ### 자동 설치 (권장)
 
 ```bash
+# 설치 스크립트 다운로드 후 실행
 bash setup_teleop.sh
 ```
 
-> ⚠️ `setup_teleop.sh`가 conda 감지에 실패하여 중간에 멈추는 경우 [수동 설치 가이드 (MANUAL_INSTALL_kr.md)](MANUAL_INSTALL_kr.md)를 참고하세요.
-
 ### 수동 설치
 
-수동 설치 방법은 [MANUAL_INSTALL_kr.md](MANUAL_INSTALL_kr.md)를 참고하세요.
+#### 2-1. 시스템 패키지
+
+```bash
+sudo apt update
+sudo apt install -y git curl wget build-essential v4l-utils libgl1-mesa-glx libglib2.0-0 python3-dev
+```
+
+#### 2-2. USB 시리얼 권한
+
+```bash
+sudo usermod -aG dialout $USER
+# 적용하려면 로그아웃 후 다시 로그인
+```
+
+#### 2-3. Miniforge (conda) 설치
+
+```bash
+curl -L -O "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
+bash Miniforge3-$(uname)-$(uname -m).sh -b -p $HOME/miniforge3
+eval "$($HOME/miniforge3/bin/conda shell.bash hook)"
+conda init bash
+source ~/.bashrc
+```
+
+#### 2-4. conda 환경 생성
+
+```bash
+conda create -y -n lerobot python=3.12
+conda activate lerobot
+```
+
+#### 2-5. LeRobot 설치
+
+```bash
+cd ~
+git clone https://github.com/huggingface/lerobot.git
+cd lerobot
+git checkout f90db58c  # 검증된 커밋
+pip install -e ".[feetech]"
+pip install feetech-servo-sdk==1.0.0
+pip install opencv-python==4.13.0.92
+```
+
+#### 2-6. 설치 확인
+
+```bash
+conda activate lerobot
+lerobot-teleoperate --help
+# 에러 없이 help 출력되면 설치 성공
+```
 
 ---
 
@@ -156,6 +204,7 @@ mkdir -p ~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader
 ```bash
 conda activate lerobot
 
+# 텔레오퍼레이션을 실행하면 캘리브레이션이 없는 팔에 대해 자동 안내
 lerobot-teleoperate \
     --robot.type=bi_so_follower \
     --robot.left_arm_config.port=/dev/ttyACM0 \
@@ -225,15 +274,15 @@ ls /dev/video*
 ```
 
 > USB 카메라는 보통 `/dev/video` 번호 2개를 생성합니다 (첫 번째가 영상, 두 번째가 메타데이터).
-> 실제 영상이 나오는 번호를 확인하세요: `ffplay -f v4l2 -input_format mjpeg /dev/video0`
+> 실제 영상이 나오는 번호를 확인하세요: `ffplay /dev/video0`
 
 ### 카메라 매핑 (예시)
 
 | 카메라 이름 | 용도 | 장치 (예시) | 해상도 |
 |------------|------|------------|--------|
-| left_cam | 왼팔 측면 카메라 | /dev/video8 | 640x480 |
-| top_cam | 상단 전체 뷰 (Orbbec) | /dev/video4 | 1280x720 |
-| right_cam | 오른팔 측면 카메라 | /dev/video10 | 640x480 |
+| left_left_cam | 왼팔 측면 카메라 | /dev/video4 | 640x480 |
+| left_top_cam | 상단 전체 뷰 (Orbbec) | /dev/video0 | 1280x720 |
+| right_right_cam | 오른팔 측면 카메라 | /dev/video6 | 640x480 |
 
 ### 실행 명령어
 
@@ -242,10 +291,10 @@ lerobot-teleoperate \
     --robot.type=bi_so_follower \
     --robot.left_arm_config.port=/dev/ttyACM0 \
     --robot.left_arm_config.use_degrees=true \
-    --robot.left_arm_config.cameras='{"left_cam": {"type": "opencv", "index_or_path": 8, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}, "top_cam": {"type": "opencv", "index_or_path": 4, "fps": 30, "width": 1280, "height": 720, "warmup_s": 5}}' \
+    --robot.left_arm_config.cameras='{"left_cam": {"type": "opencv", "index_or_path": 4, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}, "top_cam": {"type": "opencv", "index_or_path": 0, "fps": 30, "width": 1280, "height": 720, "warmup_s": 5}}' \
     --robot.right_arm_config.port=/dev/ttyACM1 \
     --robot.right_arm_config.use_degrees=true \
-    --robot.right_arm_config.cameras='{"right_cam": {"type": "opencv", "index_or_path": 10, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}}' \
+    --robot.right_arm_config.cameras='{"right_cam": {"type": "opencv", "index_or_path": 6, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}}' \
     --robot.id=bimanual_follower \
     --teleop.type=bi_so_leader \
     --teleop.left_arm_config.port=/dev/ttyACM2 \
@@ -271,17 +320,17 @@ lerobot-record \
     --robot.type=bi_so_follower \
     --robot.left_arm_config.port=/dev/ttyACM0 \
     --robot.left_arm_config.use_degrees=true \
-    --robot.left_arm_config.cameras='{"left_cam": {"type": "opencv", "index_or_path": 8, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}, "top_cam": {"type": "opencv", "index_or_path": 4, "fps": 30, "width": 1280, "height": 720, "warmup_s": 5}}' \
+    --robot.left_arm_config.cameras='{"left_cam": {"type": "opencv", "index_or_path": 4, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}, "top_cam": {"type": "opencv", "index_or_path": 0, "fps": 30, "width": 1280, "height": 720, "warmup_s": 5}}' \
     --robot.right_arm_config.port=/dev/ttyACM1 \
     --robot.right_arm_config.use_degrees=true \
-    --robot.right_arm_config.cameras='{"right_cam": {"type": "opencv", "index_or_path": 10, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}}' \
+    --robot.right_arm_config.cameras='{"right_cam": {"type": "opencv", "index_or_path": 6, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}}' \
     --robot.id=bimanual_follower \
     --teleop.type=bi_so_leader \
     --teleop.left_arm_config.port=/dev/ttyACM2 \
     --teleop.right_arm_config.port=/dev/ttyACM3 \
     --teleop.id=bimanual_leader \
-    --dataset.repo_id=YOUR_HF_USERNAME/YOUR_DATASET_NAME \
-    --dataset.single_task="작업 설명을 영어로 입력하세요"
+    --dataset.repo_id=mycroft2/bimanual_energy_bar \
+    --dataset.single_task="pick up energy bars with both hands and place them in the center box"
 ```
 
 - 녹화 시작/종료는 화면 안내에 따라 키 입력
@@ -302,11 +351,8 @@ pip install feetech-servo-sdk
 ### "Permission denied: /dev/ttyACM*"
 
 ```bash
-# 즉시 적용 (재부팅 시 초기화됨)
-sudo chmod a+rw /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3
-
-# 영구 적용 (재로그인 필요)
 sudo usermod -aG dialout $USER
+# 로그아웃 후 다시 로그인
 ```
 
 ### "FeetechMotorsBus motor check failed - Missing motor IDs"
@@ -323,13 +369,7 @@ v4l2-ctl --list-devices
 
 - 하나의 물리 카메라가 `/dev/video` 2개를 생성할 수 있음 (첫 번째만 영상)
 - Orbbec 같은 3D 카메라는 `/dev/video` 4개를 생성 (video0만 RGB)
-- `ffplay -f v4l2 -input_format mjpeg /dev/videoX`로 실제 영상 확인
-
-### 카메라 영상이 끊김 (프레임 드롭)
-
-- USB 허브 사용 중이라면 카메라를 PC 직접 포트에 연결
-- 카메라 명령어에 `"fourcc": "MJPG"` 추가
-- 두 USB 카메라를 서로 다른 물리 USB 포트 그룹에 연결
+- `ffplay /dev/videoX`로 실제 영상 확인
 
 ### "lerobot-teleoperate: command not found"
 
@@ -344,14 +384,6 @@ cd ~/lerobot && pip install -e ".[feetech]"
 "Mismatch between calibration values..." 메시지가 나오면:
 - Enter: 기존 캘리브레이션 파일 사용 (같은 로봇이면 이걸로 충분)
 - `c` + Enter: 캘리브레이션 다시 수행
-
-### setup_teleop.sh 실행 중 miniforge3 오류
-
-```
-ERROR: File or directory already exists: '/home/humanoid/miniforge3'
-```
-
-conda가 PATH에 없어서 스크립트가 재설치를 시도한 것입니다. [MANUAL_INSTALL_kr.md](MANUAL_INSTALL_kr.md)를 참고하여 수동으로 나머지 단계를 완료하세요.
 
 ---
 

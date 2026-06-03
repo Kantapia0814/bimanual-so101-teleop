@@ -1,6 +1,8 @@
-# Bimanual SO101 Teleoperation Setup Guide
+# Bimanual SO101 Teleoperation Setup & Operation Guide
 
-This guide covers the complete process of building a bimanual SO101 robot teleoperation environment from scratch on a new Ubuntu PC.
+This guide walks you through setting up a bimanual SO101 robot teleoperation environment on a fresh Ubuntu PC, from scratch.
+
+> Korean version: [TELEOP_SETUP_GUIDE_kr.md](TELEOP_SETUP_GUIDE_kr.md)
 
 ---
 
@@ -8,12 +10,12 @@ This guide covers the complete process of building a bimanual SO101 robot teleop
 
 1. [Hardware Preparation](#1-hardware-preparation)
 2. [Software Installation](#2-software-installation)
-3. [USB Port Identification](#3-usb-port-identification)
-4. [Motor ID Configuration (New Motors Only)](#4-motor-id-configuration-new-motors-only)
+3. [Identifying USB Ports](#3-identifying-usb-ports)
+4. [Motor ID Setup (new motors only)](#4-motor-id-setup-new-motors-only)
 5. [Calibration](#5-calibration)
 6. [Running Teleoperation](#6-running-teleoperation)
 7. [Teleoperation with Cameras](#7-teleoperation-with-cameras)
-8. [Data Recording](#8-data-recording)
+8. [Recording Data](#8-recording-data)
 9. [Troubleshooting](#9-troubleshooting)
 
 ---
@@ -22,57 +24,104 @@ This guide covers the complete process of building a bimanual SO101 robot teleop
 
 ### Required Equipment
 
-| Equipment | Qty | Notes |
-|-----------|-----|-------|
-| SO101 Follower Arm | 2 | Left and right (STS3215 motor x6 each) |
-| SO101 Leader Arm | 2 | Left and right (STS3215 motor x6 each) |
-| USB Cable | 4 | One per arm (USB-A to micro-USB or USB-C) |
-| Power Adapter | As needed | Power supply for leader/follower boards |
-| Camera (optional) | 3 | 1x Orbbec Femto Bolt + 2x USB webcam |
+| Item | Qty | Notes |
+|------|-----|-------|
+| SO101 Follower Arms | 2 | Left & right (STS3215 motors x6 each) |
+| SO101 Leader Arms | 2 | Left & right (STS3215 motors x6 each) |
+| USB cables | 4 | One per arm (USB-A to micro-USB or USB-C) |
+| Power adapters | As needed | For each leader/follower board |
+| Cameras (optional) | 3 | 1 Orbbec Femto Bolt + 2 USB webcams |
 
-### Connections
+### Connection
 
-1. Connect **2 follower arms** to the PC's USB ports
-2. Connect **2 leader arms** to the PC's USB ports
-3. Connect the **power adapter** to each board (confirm LED is lit!)
-4. Connect cameras via USB if available
+1. Connect **2 follower arms** to USB ports
+2. Connect **2 leader arms** to USB ports
+3. **Plug in power adapters** to each board (verify LEDs)
+4. Connect cameras via USB if used
 
-> ⚠️ Without power connected, motors will not respond and connection errors will occur.
+> ⚠️ Without power, motors won't respond and you'll get connection errors.
 
 ---
 
 ## 2. Software Installation
 
-### Automatic Installation (Recommended)
+### Automated (Recommended)
 
 ```bash
 bash setup_teleop.sh
 ```
 
-> ⚠️ If `setup_teleop.sh` fails due to a conda detection issue, refer to [MANUAL_INSTALL.md](MANUAL_INSTALL.md) for manual installation steps.
+### Manual
 
-### Manual Installation
+#### 2-1. System packages
 
-See [MANUAL_INSTALL.md](MANUAL_INSTALL.md) for step-by-step manual installation instructions.
+```bash
+sudo apt update
+sudo apt install -y git curl wget build-essential v4l-utils libgl1-mesa-glx libglib2.0-0 python3-dev
+```
+
+#### 2-2. USB serial permission
+
+```bash
+sudo usermod -aG dialout $USER
+# Log out and back in to apply
+```
+
+#### 2-3. Miniforge (conda)
+
+```bash
+curl -L -O "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
+bash Miniforge3-$(uname)-$(uname -m).sh -b -p $HOME/miniforge3
+eval "$($HOME/miniforge3/bin/conda shell.bash hook)"
+conda init bash
+source ~/.bashrc
+```
+
+#### 2-4. Create conda environment
+
+```bash
+conda create -y -n lerobot python=3.12
+conda activate lerobot
+```
+
+#### 2-5. Install LeRobot
+
+```bash
+cd ~
+git clone https://github.com/huggingface/lerobot.git
+cd lerobot
+git checkout f90db58c  # verified commit
+pip install -e ".[feetech]"
+pip install feetech-servo-sdk==1.0.0
+pip install opencv-python==4.13.0.92
+```
+
+#### 2-6. Verify installation
+
+```bash
+conda activate lerobot
+lerobot-teleoperate --help
+# If help message prints without errors, installation succeeded
+```
 
 ---
 
-## 3. USB Port Identification
+## 3. Identifying USB Ports
 
-The `/dev/ttyACM*` port numbers may change every time you connect the arms. **Always verify before running.**
+`/dev/ttyACM*` numbers can change every time you reconnect arms. **Always verify.**
 
-### Method 1: Unplug One at a Time (Most Reliable)
+### Method 1: Unplug-test (most reliable)
 
 ```bash
-# 1. Check with all arms connected
+# 1. With everything connected
 ls /dev/ttyACM*
-# e.g.: /dev/ttyACM0  /dev/ttyACM1  /dev/ttyACM2  /dev/ttyACM3
+# e.g., /dev/ttyACM0  /dev/ttyACM1  /dev/ttyACM2  /dev/ttyACM3
 
-# 2. Unplug only the left follower USB and check again
+# 2. Unplug the left follower's USB only
 ls /dev/ttyACM*
 # The missing number = left follower
 
-# 3. Reconnect and repeat for each arm
+# 3. Replug and repeat for each arm
 ```
 
 ### Method 2: dmesg
@@ -81,15 +130,13 @@ ls /dev/ttyACM*
 sudo dmesg | grep ttyACM | tail -20
 ```
 
-### Method 3: v4l2 (for camera verification)
+### Method 3: v4l2 (cameras)
 
 ```bash
 v4l2-ctl --list-devices
 ```
 
-### Port Mapping Record
-
-Record your findings in this format:
+### Record your mapping
 
 ```
 /dev/ttyACM? - Left follower
@@ -100,58 +147,51 @@ Record your findings in this format:
 
 ---
 
-## 4. Motor ID Configuration (New Motors Only)
+## 4. Motor ID Setup (new motors only)
 
-> Skip this step if motor IDs are already configured.
+> Skip if your arms already have motor IDs assigned.
 
-Each SO101 arm has 6 motors that must be assigned IDs 1–6.
-New motors ship with all IDs set to 1, so you must connect them **one at a time** and assign IDs sequentially.
+Each SO101 arm has 6 motors that must be assigned IDs 1–6. Factory-new motors are all ID=1, so you'll connect them one by one to assign IDs.
 
 ```bash
 conda activate lerobot
 
-# Follower arm motor setup
-lerobot-setup-motors \
-    --robot.type=so101_follower \
-    --robot.port=/dev/ttyACM0
+# Follower arms
+lerobot-setup-motors --robot.type=so101_follower --robot.port=/dev/ttyACM0
 
-# Leader arm motor setup
-lerobot-setup-motors \
-    --teleop.type=so101_leader \
-    --teleop.port=/dev/ttyACM2
+# Leader arms
+lerobot-setup-motors --teleop.type=so101_leader --teleop.port=/dev/ttyACM2
 ```
 
-Follow the on-screen instructions to connect motors one by one and assign IDs 1 through 6.
+Follow the on-screen prompts to connect motors one at a time and assign IDs 1–6.
 
 ---
 
 ## 5. Calibration
 
-Calibration sets the home position and range of motion for each motor.
-Values are **unique per robot** — you must either perform calibration or copy existing calibration files.
+Calibration sets each motor's home position and operating range. Values are robot-specific — perform fresh calibration or copy existing files.
 
-### Option A: Copy Existing Calibration Files (Same Robot)
+### Option A: Copy existing calibration files (same robot)
 
-Copy the following 4 files from the original PC:
+From the source PC:
 
 ```bash
-# Run on the original PC (replace with new PC's user and IP)
-scp ~/.cache/huggingface/lerobot/calibration/robots/so_follower/bimanual_follower_left.json  NEW_USER@NEW_PC_IP:~/.cache/huggingface/lerobot/calibration/robots/so_follower/
-scp ~/.cache/huggingface/lerobot/calibration/robots/so_follower/bimanual_follower_right.json NEW_USER@NEW_PC_IP:~/.cache/huggingface/lerobot/calibration/robots/so_follower/
-scp ~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/bimanual_leader_left.json  NEW_USER@NEW_PC_IP:~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/
-scp ~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/bimanual_leader_right.json NEW_USER@NEW_PC_IP:~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/
+scp ~/.cache/huggingface/lerobot/calibration/robots/so_follower/bimanual_follower_left.json  NEW_USER@NEW_IP:~/.cache/huggingface/lerobot/calibration/robots/so_follower/
+scp ~/.cache/huggingface/lerobot/calibration/robots/so_follower/bimanual_follower_right.json NEW_USER@NEW_IP:~/.cache/huggingface/lerobot/calibration/robots/so_follower/
+scp ~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/bimanual_leader_left.json  NEW_USER@NEW_IP:~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/
+scp ~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/bimanual_leader_right.json NEW_USER@NEW_IP:~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/
 ```
 
-Create the directories on the new PC beforehand:
+Pre-create the target directories on the new PC:
 
 ```bash
 mkdir -p ~/.cache/huggingface/lerobot/calibration/robots/so_follower
 mkdir -p ~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader
 ```
 
-### Option B: Perform New Calibration
+### Option B: Calibrate from scratch
 
-If no calibration files are found, the program will automatically enter calibration mode on first run.
+If no calibration file is found, the script enters calibration mode automatically on first run.
 
 ```bash
 conda activate lerobot
@@ -167,15 +207,15 @@ lerobot-teleoperate \
     --teleop.id=bimanual_leader
 ```
 
-Calibration procedure:
+Calibration flow:
 
-1. The program displays "Press ENTER to calibrate..."
-2. Type `c` and press Enter
-3. **Follower arms**: Move each joint to the specified position as instructed on screen
-4. **Leader arms**: Repeat the same process
-5. JSON calibration files are saved automatically upon completion
+1. Script asks "Press ENTER to use provided calibration, or type 'c' to recalibrate"
+2. Type `c` and Enter
+3. **Follower arm**: move each joint to the positions instructed on screen
+4. **Leader arm**: same as above
+5. JSON files are saved automatically
 
-### Calibration File Locations
+### Calibration file locations
 
 ```
 ~/.cache/huggingface/lerobot/calibration/
@@ -185,6 +225,14 @@ Calibration procedure:
 └── teleoperators/so_leader/
     ├── bimanual_leader_left.json
     └── bimanual_leader_right.json
+```
+
+### Re-calibrating specific arms
+
+Delete only the files you want to recalibrate, then run teleoperation again:
+
+```bash
+rm ~/.cache/huggingface/lerobot/calibration/robots/so_follower/bimanual_follower_left.json
 ```
 
 ---
@@ -206,46 +254,43 @@ lerobot-teleoperate \
     --teleop.id=bimanual_leader
 ```
 
-> ⚠️ Replace port numbers with the values identified in step 3.
+> ⚠️ Replace port numbers with the values you found in section 3.
 
-When successful, the follower arms will mirror the leader arm movements.
-To stop: `Ctrl+C`
+When successful, moving the leader arms causes the follower arms to follow.
+Exit: `Ctrl+C`
 
 ---
 
 ## 7. Teleoperation with Cameras
 
-To run with all 3 cameras:
-
-### Identify Camera Devices
+### Find camera devices
 
 ```bash
 v4l2-ctl --list-devices
 ls /dev/video*
 ```
 
-> A single USB camera typically creates 2 `/dev/video` entries (first is video, second is metadata).
-> Verify which number outputs actual video: `ffplay -f v4l2 -input_format mjpeg /dev/video0`
+> A USB camera usually creates two `/dev/video` nodes (first is video, second is metadata). Use `ffplay /dev/videoX` to confirm which node carries the actual stream.
 
-### Camera Mapping (Example)
+### Camera mapping (example)
 
-| Camera Name | Purpose | Device (example) | Resolution |
-|-------------|---------|-----------------|------------|
-| left_cam | Left arm side view | /dev/video8 | 640x480 |
-| top_cam | Top overview (Orbbec) | /dev/video4 | 1280x720 |
-| right_cam | Right arm side view | /dev/video10 | 640x480 |
+| Camera name | Purpose | Device (example) | Resolution |
+|-------------|---------|------------------|------------|
+| left_left_cam | Left-arm side view | /dev/video0 | 640x480 |
+| left_top_cam | Top overview (Orbbec) | /dev/video4 | 1280x720 |
+| right_right_cam | Right-arm side view | /dev/video2 | 640x480 |
 
-### Run Command
+### Run command
 
 ```bash
 lerobot-teleoperate \
     --robot.type=bi_so_follower \
     --robot.left_arm_config.port=/dev/ttyACM0 \
     --robot.left_arm_config.use_degrees=true \
-    --robot.left_arm_config.cameras='{"left_cam": {"type": "opencv", "index_or_path": 8, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}, "top_cam": {"type": "opencv", "index_or_path": 4, "fps": 30, "width": 1280, "height": 720, "warmup_s": 5}}' \
+    --robot.left_arm_config.cameras='{"left_cam": {"type": "opencv", "index_or_path": 0, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}, "top_cam": {"type": "opencv", "index_or_path": 4, "fps": 30, "width": 1280, "height": 720, "warmup_s": 5}}' \
     --robot.right_arm_config.port=/dev/ttyACM1 \
     --robot.right_arm_config.use_degrees=true \
-    --robot.right_arm_config.cameras='{"right_cam": {"type": "opencv", "index_or_path": 10, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}}' \
+    --robot.right_arm_config.cameras='{"right_cam": {"type": "opencv", "index_or_path": 2, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}}' \
     --robot.id=bimanual_follower \
     --teleop.type=bi_so_leader \
     --teleop.left_arm_config.port=/dev/ttyACM2 \
@@ -254,39 +299,39 @@ lerobot-teleoperate \
     --display_data=true
 ```
 
-> **Camera naming convention**: Cameras registered under the left arm config (e.g. `left_cam`, `top_cam`) are automatically prefixed by lerobot as `left_left_cam`, `left_top_cam`. The right arm's `right_cam` becomes `right_right_cam`.
+> **Camera naming rule**: cameras `left_cam` and `top_cam` registered under the left arm become `left_left_cam` and `left_top_cam` in observations (lerobot auto-prefixes with the arm side). The right arm's `right_cam` becomes `right_right_cam`.
 
-> **Preventing frame drops**: Always add `"fourcc": "MJPG"` for USB 2.0 cameras. The default YUYV codec is uncompressed and consumes significant USB bandwidth. Plugging the two USB cameras into physically separate USB port groups also reduces bandwidth contention.
+> **Preventing frame drops**: always add `"fourcc": "MJPG"` for USB 2.0 webcams. The default codec (YUYV) is uncompressed and saturates USB bandwidth, dropping frames. Plug the two USB webcams into different USB port groups for further bandwidth isolation.
 
-> **`--display_data=true`**: Displays live camera feeds on screen during teleoperation.
+> **`--display_data=true`**: shows live camera feeds while teleoperating.
 
 ---
 
-## 8. Data Recording
+## 8. Recording Data
 
-Use `lerobot-record` to record data while teleoperating:
+Use `lerobot-record` to capture episodes while teleoperating:
 
 ```bash
 lerobot-record \
     --robot.type=bi_so_follower \
     --robot.left_arm_config.port=/dev/ttyACM0 \
     --robot.left_arm_config.use_degrees=true \
-    --robot.left_arm_config.cameras='{"left_cam": {"type": "opencv", "index_or_path": 8, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}, "top_cam": {"type": "opencv", "index_or_path": 4, "fps": 30, "width": 1280, "height": 720, "warmup_s": 5}}' \
+    --robot.left_arm_config.cameras='{"left_cam": {"type": "opencv", "index_or_path": 0, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}, "top_cam": {"type": "opencv", "index_or_path": 4, "fps": 30, "width": 1280, "height": 720, "warmup_s": 5}}' \
     --robot.right_arm_config.port=/dev/ttyACM1 \
     --robot.right_arm_config.use_degrees=true \
-    --robot.right_arm_config.cameras='{"right_cam": {"type": "opencv", "index_or_path": 10, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}}' \
+    --robot.right_arm_config.cameras='{"right_cam": {"type": "opencv", "index_or_path": 2, "fps": 30, "width": 640, "height": 480, "warmup_s": 5, "fourcc": "MJPG"}}' \
     --robot.id=bimanual_follower \
     --teleop.type=bi_so_leader \
     --teleop.left_arm_config.port=/dev/ttyACM2 \
     --teleop.right_arm_config.port=/dev/ttyACM3 \
     --teleop.id=bimanual_leader \
-    --dataset.repo_id=YOUR_HF_USERNAME/YOUR_DATASET_NAME \
-    --dataset.single_task="describe your task in English"
+    --dataset.repo_id=USERNAME/bimanual_energy_bar \
+    --dataset.single_task="pick up energy bars with both hands and place them in the center box"
 ```
 
-- Follow on-screen prompts to start and stop recording
-- Data is saved in episode units
-- A minimum of 100 episodes is recommended
+- Start/stop each episode by following on-screen key prompts
+- Episodes are saved to `~/.cache/huggingface/lerobot/USERNAME/bimanual_energy_bar/`
+- See [VLA_TRAINING_GUIDE.md](VLA_TRAINING_GUIDE.md) for the full data-to-training workflow
 
 ---
 
@@ -302,60 +347,42 @@ pip install feetech-servo-sdk
 ### "Permission denied: /dev/ttyACM*"
 
 ```bash
-# Apply immediately (resets on reboot)
-sudo chmod a+rw /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3
-
-# Apply permanently (requires re-login)
 sudo usermod -aG dialout $USER
+# log out and log back in
 ```
 
 ### "FeetechMotorsBus motor check failed - Missing motor IDs"
 
-- **Check power**: Confirm the LED on the board is lit
-- **Check USB cable**: Try a different cable
-- **Check port numbers**: Re-run `ls /dev/ttyACM*`
+- **Check power**: verify the board's LED is on
+- **Try a different USB cable**
+- **Re-check port number**: `ls /dev/ttyACM*`
 
-### Camera feed not showing
+### Camera shows no video
 
 ```bash
 v4l2-ctl --list-devices
 ```
 
-- A single physical camera may create 2 `/dev/video` entries (only the first outputs video)
-- 3D cameras like Orbbec create 4 `/dev/video` entries (only video0 is RGB)
-- Use `ffplay -f v4l2 -input_format mjpeg /dev/videoX` to verify actual video output
-
-### Camera feed choppy (frame drops)
-
-- If using a USB hub, connect cameras directly to PC ports
-- Add `"fourcc": "MJPG"` to the camera config
-- Connect the two USB cameras to physically separate USB port groups
+- One physical camera can create 2 `/dev/video` nodes (only the first carries video)
+- 3D cameras like Orbbec create 4 `/dev/video` nodes (only video0 is RGB)
+- Use `ffplay /dev/videoX` to verify which node is the actual stream
 
 ### "lerobot-teleoperate: command not found"
 
 ```bash
 conda activate lerobot
-# If still not found:
+# If still missing:
 cd ~/lerobot && pip install -e ".[feetech]"
 ```
 
-### Calibration mismatch warning
+### "Mismatch between calibration values..."
 
-If you see "Mismatch between calibration values...":
-- Press Enter: use existing calibration file (sufficient if it's the same robot)
+- Press Enter: use existing calibration file (fine for the same robot)
 - Type `c` + Enter: redo calibration
-
-### setup_teleop.sh fails with miniforge3 error
-
-```
-ERROR: File or directory already exists: '/home/humanoid/miniforge3'
-```
-
-The script failed to detect an existing conda installation. Refer to [MANUAL_INSTALL.md](MANUAL_INSTALL.md) to complete the remaining steps manually.
 
 ---
 
-## Reference: Verified Environment
+## Verified Environment
 
 | Item | Version |
 |------|---------|
